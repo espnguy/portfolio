@@ -36,3 +36,38 @@ jobs:
       with:
         name: ci-docker-image
         path: ci-docker-app.tar.gz
+
+  container-security-scan:
+    runs-on: ubuntu-latest
+    needs: build-test-docker
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v3
+
+    - name: Build image for scanning
+      run: docker build -t ci-docker-app:scan ./02-github-actions/ci-docker
+
+    - name: Run Trivy vulnerability scan
+      uses: aquasecurity/trivy-action@master
+      with:
+        image-ref: ci-docker-app:scan
+        format: sarif
+        output: trivy-results.sarif
+        severity: HIGH,CRITICAL
+        exit-code: '0'
+
+    - name: Upload Trivy results to GitHub Security tab
+      uses: github/codeql-action/upload-sarif@v2
+      with:
+        sarif_file: trivy-results.sarif
+      continue-on-error: true
+
+    - name: Run Snyk container scan
+      uses: snyk/actions/docker@master
+      env:
+        SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      with:
+        image: ci-docker-app:scan
+        args: --severity-threshold=high
+      continue-on-error: true
