@@ -1,0 +1,59 @@
+version: "3.9"
+
+services:
+  vault:
+    image: hashicorp/vault:1.15
+    container_name: vault-dev
+    ports:
+      - "8200:8200"
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: dev-root-token
+      VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
+    cap_add:
+      - IPC_LOCK
+    healthcheck:
+      test: ["CMD", "vault", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  vault-init:
+    image: hashicorp/vault:1.15
+    container_name: vault-init
+    depends_on:
+      vault:
+        condition: service_healthy
+    environment:
+      VAULT_ADDR: "http://vault:8200"
+      VAULT_TOKEN: dev-root-token
+    volumes:
+      - ./vault/policies:/vault/policies
+    command: >
+      sh -c "
+        vault secrets enable -path=secret kv-v2 &&
+        vault kv put secret/myapp/config
+          db_host=postgres.internal
+          db_user=appuser
+          db_password=supersecret123
+          api_key=abc123xyz &&
+        vault policy write myapp-policy /vault/policies/myapp-policy.hcl &&
+        vault auth enable approle &&
+        vault write auth/approle/role/myapp
+          token_policies=myapp-policy
+          token_ttl=1h
+          token_max_ttl=4h &&
+        echo 'Vault initialized successfully'
+      "
+    restart: on-failure
+
+  app:
+    build: ./app
+    container_name: vault-demo-app
+    depends_on:
+      vault:
+        condition: service_healthy
+    environment:
+      VAULT_ADDR: "http://vault:8200"
+      VAULT_TOKEN: dev-root-token
+    ports:
+      - "5000:5000"
