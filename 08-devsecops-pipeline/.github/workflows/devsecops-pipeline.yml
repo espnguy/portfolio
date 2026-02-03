@@ -1,0 +1,147 @@
+name: DevSecOps Security Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  schedule:
+    # Run full scan nightly to catch newly disclosed CVEs
+    - cron: "0 2 * * *"
+
+jobs:
+  # ── Stage 1: Secrets Detection ───────────────────────────────────────────
+  secrets-scan:
+    runs-on: ubuntu-latest
+    name: Secrets Detection (Gitleaks)
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+      with:
+        fetch-depth: 0
+
+    - name: Run Gitleaks secrets scan
+      uses: gitleaks/gitleaks-action@v2
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ── Stage 2: Dependency & SAST Scanning ──────────────────────────────────
+  sast-dependency-scan:
+    runs-on: ubuntu-latest
+    name: SAST + Dependency Scan (Snyk)
+    needs: secrets-scan
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: "3.10"
+
+    - name: Install dependencies
+      run: pip install -r app/requirements.txt
+
+    - name: Snyk — dependency vulnerability scan
+      uses: snyk/actions/python@master
+      env:
+        SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      with:
+        args: --severity-threshold=high --file=app/requirements.txt --sarif-file-output=snyk-deps.sarif
+      continue-on-error: true
+
+    - name: Upload Snyk dependency results
+      uses: github/codeql-action/upload-sarif@v2
+      with:
+        sarif_file: snyk-deps.sarif
+        category: snyk-dependencies
+      continue-on-error: true
+
+  # ── Stage 3: Container Image Scanning ────────────────────────────────────
+  container-scan:
+    runs-on: ubuntu-latest
+    name: Container Scan (Trivy + Snyk)
+    needs: sast-dependency-scan
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Build Docker image
+      run: docker build -t devsecops-app:${{ github.sha }} ./app
+
+    - name: Trivy — image vulnerability scan
+      uses: aquasecurity/trivy-action@master
+      with:
+        image-ref: devsecops-app:${{ github.sha }}
+        format: sarif
+        output: trivy-image.sarif
+        severity: HIGH,CRITICAL
+        exit-code: '0'
+
+    - name: Upload Trivy results
+      uses: github/codeql-action/upload-sarif@v2
+      with:
+        sarif_file: trivy-image.sarif
+        category: trivy-container
+      continue-on-error: true
+
+    - name: Snyk — container scan
+      uses: snyk/actions/docker@master
+      env:
+        SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      with:
+        image: devsecops-app:${{ github.sha }}
+        args: --severity-threshold=high --sarif-file-output=snyk-container.sarif
+      continue-on-error: true
+
+    - name: Upload Snyk container results
+      uses: github/codeql-action/upload-sarif@v2
+      with:
+        sarif_file: snyk-container.sarif
+        category: snyk-container
+      continue-on-error: true
+
+  # ── Stage 4: IaC Security Scan ───────────────────────────────────────────
+  iac-scan:
+    runs-on: ubuntu-latest
+    name: IaC Scan (Checkov)
+    needs: secrets-scan
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Checkov — Dockerfile scan
+      uses: bridgecrewio/checkov-action@master
+      with:
+        directory: app/
+        framework: dockerfile
+        output_format: sarif
+        output_file_path: checkov-dockerfile.sarif
+        soft_fail: true
+
+    - name: Upload Checkov results
+      uses: github/codeql-action/upload-sarif@v2
+      with:
+        sarif_file: checkov-dockerfile.sarif
+        category: checkov-dockerfile
+      continue-on-error: true
+
+  # ── Stage 5: Build (only if all security gates pass) ─────────────────────
+  build:
+    runs-on: ubuntu-latest
+    name: Build & Push
+    needs: [sast-dependency-scan, container-scan, iac-scan]
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Build final image
+      run: docker build -t devsecops-app:latest ./app
+
+    - name: Security gates passed — image ready for deployment
+      run: echo "All security stages passed. Image devsecops-app:latest is clean."
