@@ -1,0 +1,41 @@
+groups:
+  - name: flask-app-alerts
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          rate(http_errors_total[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate on {{ $labels.endpoint }}"
+          description: "Error rate is {{ $value | humanizePercentage }} over the last 5 minutes."
+
+      - alert: SlowResponseTime
+        expr: |
+          histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P95 latency above SLO threshold"
+          description: "P95 latency is {{ $value }}s — SLO threshold is 1.0s."
+
+      - alert: AppDown
+        expr: up{job="flask-app"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Flask app is unreachable"
+          description: "Prometheus cannot scrape the flask-app target. Check container health."
+
+      - alert: HighRequestVolume
+        expr: |
+          rate(http_requests_total[1m]) > 100
+        for: 2m
+        labels:
+          severity: info
+        annotations:
+          summary: "Elevated request volume"
+          description: "Request rate is {{ $value | humanize }} req/s."
