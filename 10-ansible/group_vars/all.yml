@@ -1,0 +1,7 @@
+---
+# Shared variables for all hosts
+prometheus_server_ip: "10.0.0.5"
+deploy_user: azureuser
+ntp_servers:
+  - 0.pool.ntp.org
+  - 1.pool.ntp.org

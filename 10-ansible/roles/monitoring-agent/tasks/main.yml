@@ -1,0 +1,34 @@
+---
+- name: Install Prometheus node_exporter
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+    update_cache: true
+
+- name: Ensure node_exporter is running
+  ansible.builtin.service:
+    name: prometheus-node-exporter
+    state: started
+    enabled: true
+
+- name: Allow Prometheus scrape port through UFW
+  community.general.ufw:
+    rule: allow
+    port: "9100"
+    proto: tcp
+    src: "{{ prometheus_server_ip | default('10.0.0.0/8') }}"
+
+- name: Deploy logrotate config for application logs
+  ansible.builtin.copy:
+    dest: /etc/logrotate.d/app-logs
+    content: |
+      /var/log/app/*.log {
+          daily
+          rotate 14
+          compress
+          delaycompress
+          missingok
+          notifempty
+          sharedscripts
+      }
+    mode: '0644'
