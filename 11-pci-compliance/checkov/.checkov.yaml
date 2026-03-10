@@ -1,0 +1,66 @@
+# Checkov configuration — PCI DSS v4.0 control mapping
+# Runs against Terraform, Dockerfiles, and Kubernetes manifests
+
+framework:
+  - terraform
+  - dockerfile
+  - kubernetes
+
+# PCI DSS v4.0 check IDs mapped to requirements
+check:
+  # Req 1: Network Security Controls
+  - CKV_AZURE_9      # NSG - deny all inbound by default
+  - CKV_AZURE_10     # NSG - no unrestricted SSH (port 22)
+  - CKV_AZURE_77     # NSG - no unrestricted RDP (port 3389)
+  - CKV_AZURE_178    # NSG - no unrestricted inbound on any port
+
+  # Req 2: Secure Configurations
+  - CKV_AZURE_13     # AKS - RBAC enabled
+  - CKV_AZURE_14     # AKS - network policy enabled
+  - CKV_AZURE_131    # Storage - public blob access disabled
+  - CKV_AZURE_33     # Storage - secure transfer required
+  - CKV_AZURE_36     # Storage - queue logging enabled
+
+  # Req 3: Protect Stored Account Data
+  - CKV_AZURE_44     # Key Vault - purge protection enabled
+  - CKV_AZURE_42     # Key Vault - private endpoint used
+  - CKV_AZURE_111    # Key Vault - secret expiry set
+  - CKV_AZURE_189    # Key Vault - key expiry set
+
+  # Req 4: Protect Cardholder Data in Transit
+  - CKV_AZURE_23     # SQL Server - TLS 1.2 minimum
+  - CKV_AZURE_17     # App Service - HTTPS only
+  - CKV_AZURE_18     # App Service - minimum TLS 1.2
+  - CKV_AZURE_129    # App Service - client certs enabled
+
+  # Req 6: Secure Systems and Software
+  - CKV_DOCKER_2     # Dockerfile - HEALTHCHECK defined
+  - CKV_DOCKER_3     # Dockerfile - no root user (USER instruction)
+  - CKV_DOCKER_7     # Dockerfile - use specific tag, not latest
+  - CKV_DOCKER_9     # Dockerfile - no sudo
+  - CKV_K8S_8        # K8s - liveness probe defined
+  - CKV_K8S_9        # K8s - readiness probe defined
+  - CKV_K8S_28       # K8s - no privileged containers
+  - CKV_K8S_30       # K8s - no privilege escalation
+
+  # Req 7: Restrict Access to System Components
+  - CKV_AZURE_80     # App Service - auth enabled
+  - CKV_AZURE_16     # App Service - managed identity enabled
+  - CKV_K8S_35       # K8s - service account token not automounted
+
+  # Req 8: Identify Users and Authenticate Access
+  - CKV_AZURE_105    # AKS - Azure AD integration enabled
+  - CKV_AZURE_141    # Storage - use Azure AD auth, not access keys
+
+  # Req 10: Log and Monitor Access
+  - CKV_AZURE_4      # AKS - monitoring enabled
+  - CKV_AZURE_63     # App Service - logging enabled
+  - CKV_AZURE_65     # App Service - request tracing enabled
+  - CKV_AZURE_66     # App Service - detailed error messages enabled
+
+output:
+  - cli
+  - sarif
+
+output-file-path: checkov-report.sarif
+soft-fail: true

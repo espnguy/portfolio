@@ -1,0 +1,117 @@
+name: PCI DSS Compliance Scan
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  schedule:
+    # Weekly compliance scan — evidence for PCI DSS audit trail
+    - cron: "0 6 * * 1"
+
+jobs:
+  checkov-terraform:
+    runs-on: ubuntu-latest
+    name: Checkov — Terraform PCI Controls
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Run Checkov with PCI DSS control mapping
+      uses: bridgecrewio/checkov-action@master
+      with:
+        config_file: 11-pci-compliance/checkov/.checkov.yaml
+        directory: 03-terraform-azure-container-deployment/
+        framework: terraform
+        output_format: sarif
+        output_file_path: checkov-terraform.sarif
+        soft_fail: true
+
+    - name: Upload results to Security tab
+      uses: github/codeql-action/upload-sarif@v2
+      with:
+        sarif_file: checkov-terraform.sarif
+        category: checkov-pci-terraform
+      continue-on-error: true
+
+  checkov-containers:
+    runs-on: ubuntu-latest
+    name: Checkov — Dockerfile + K8s PCI Controls
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Run Checkov on Dockerfiles
+      uses: bridgecrewio/checkov-action@master
+      with:
+        config_file: 11-pci-compliance/checkov/.checkov.yaml
+        directory: .
+        framework: dockerfile
+        output_format: sarif
+        output_file_path: checkov-docker.sarif
+        soft_fail: true
+
+    - name: Run Checkov on Kubernetes manifests
+      uses: bridgecrewio/checkov-action@master
+      with:
+        config_file: 11-pci-compliance/checkov/.checkov.yaml
+        directory: 06-kubernetes-helm/
+        framework: helm
+        output_format: sarif
+        output_file_path: checkov-k8s.sarif
+        soft_fail: true
+
+    - name: Upload Dockerfile results
+      uses: github/codeql-action/upload-sarif@v2
+      with:
+        sarif_file: checkov-docker.sarif
+        category: checkov-pci-dockerfile
+      continue-on-error: true
+
+  conftest-policies:
+    runs-on: ubuntu-latest
+    name: Conftest — OPA Policy Enforcement
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Install conftest
+      run: |
+        wget -q https://github.com/open-policy-agent/conftest/releases/download/v0.50.0/conftest_0.50.0_Linux_x86_64.tar.gz
+        tar xzf conftest_0.50.0_Linux_x86_64.tar.gz
+        sudo mv conftest /usr/local/bin/
+
+    - name: Run OPA policies against Helm templates
+      run: |
+        helm template flask-app 06-kubernetes-helm/flask-web-chart/ \
+          | conftest test --policy 11-pci-compliance/conftest/policies/ -
+      continue-on-error: true
+
+  compliance-report:
+    runs-on: ubuntu-latest
+    name: Generate Compliance Summary
+    needs: [checkov-terraform, checkov-containers, conftest-policies]
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Generate compliance evidence report
+      run: |
+        echo "# PCI DSS Compliance Scan Report" > compliance-report.md
+        echo "**Run Date:** $(date -u '+%Y-%m-%d %H:%M UTC')" >> compliance-report.md
+        echo "**Commit:** ${{ github.sha }}" >> compliance-report.md
+        echo "**Branch:** ${{ github.ref_name }}" >> compliance-report.md
+        echo "" >> compliance-report.md
+        echo "Scans completed: Checkov (Terraform), Checkov (Dockerfile/K8s), Conftest (OPA)" >> compliance-report.md
+        cat compliance-report.md
+
+    - name: Upload compliance evidence
+      uses: actions/upload-artifact@v3
+      with:
+        name: pci-compliance-evidence-${{ github.sha }}
+        path: compliance-report.md
+        retention-days: 365
