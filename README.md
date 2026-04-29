@@ -1,4 +1,4 @@
-# Mustafa Sunka — DevSecOps Portfolio
+# Mustafa S — DevSecOps Portfolio
 
 Senior DevSecOps Engineer with 8+ years operating cloud infrastructure across AWS, Azure, and GCP in regulated, PCI DSS environments. This repository captures hands-on implementations of the tools and practices I work with daily.
 
@@ -69,5 +69,5 @@ Senior DevSecOps Engineer with 8+ years operating cloud infrastructure across AW
 
 ---
 
-**Mustafa Sunka** — Senior DevSecOps Engineer  
+**Mustafa S** — Senior DevSecOps Engineer  
 GitHub: [github.com/espnguy](https://github.com/espnguy)
