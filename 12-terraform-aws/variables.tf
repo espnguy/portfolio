@@ -33,3 +33,15 @@ variable "private_subnet_cidrs" {
   type        = list(string)
   default     = ["10.0.10.0/24", "10.0.11.0/24"]
 }
+
+variable "enable_nat_gateway" {
+  description = "Provision a NAT gateway per AZ for private subnet egress. Costs ~$32/mo per gateway — set false for a demo/no-egress-needed deployment."
+  type        = bool
+  default     = true
+}
+
+variable "acm_certificate_arn" {
+  description = "ACM certificate ARN for the ALB's HTTPS listener. Leave empty to provision the ALB/target group without a listener (e.g. during initial plan/apply before a cert is issued)."
+  type        = string
+  default     = ""
+}

@@ -32,3 +32,23 @@ output "artifacts_bucket_name" {
   description = "Name of the S3 artifacts bucket"
   value       = aws_s3_bucket.artifacts.bucket
 }
+
+output "alb_dns_name" {
+  description = "Public DNS name of the ALB"
+  value       = aws_lb.web.dns_name
+}
+
+output "alb_target_group_arn" {
+  description = "ARN of the app tier target group — attach instances/ASG to this"
+  value       = aws_lb_target_group.app.arn
+}
+
+output "nat_gateway_ids" {
+  description = "IDs of the NAT gateways (empty list if enable_nat_gateway = false)"
+  value       = aws_nat_gateway.main[*].id
+}
+
+output "vpc_flow_log_group" {
+  description = "CloudWatch Log Group name for VPC flow logs"
+  value       = aws_cloudwatch_log_group.vpc_flow_logs.name
+}
