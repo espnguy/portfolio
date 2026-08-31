@@ -12,7 +12,7 @@ Senior DevSecOps Engineer with 8+ years operating cloud infrastructure across AW
 |---|---------|-------|-----------|
 | [01](01-terraform-azure-basics/) | Terraform — Azure Basics | Terraform, Azure | Resource Group, providers, variables, outputs |
 | [03](03-terraform-azure-container-deployment/) | Terraform — Azure Container Deployment | Terraform, ACR, App Service | ACR + App Service Plan + Web App for Containers, Checkov scan |
-| [12](12-terraform-aws/) | Terraform — AWS Multi-Cloud Baseline | Terraform, AWS | VPC, subnets, security groups, IAM instance role, encrypted S3 |
+| [12](12-terraform-aws/) | Terraform — AWS Multi-Cloud Baseline | Terraform, AWS | VPC, NAT gateways, ALB, tiered security groups, least-privilege IAM, VPC flow logs, encrypted + TLS-only S3 |
 
 ### CI/CD Pipelines
 
